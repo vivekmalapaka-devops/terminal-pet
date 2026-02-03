@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """CLI entry point for Terminal Pet."""
 
+import json
 import random
 import subprocess
 import sys
 
 from .constants import Colors, NAMES
 from .pet import Pet, create_new_pet
-from .display import display_pet, show_stats, show_graveyard, show_help
+from .display import display_pet, show_stats, show_graveyard, show_help, show_pet_list
 from .animations import (
     animate_eating,
     animate_playing,
@@ -17,6 +18,8 @@ from .animations import (
     animate_new_pet,
 )
 from .hooks import setup_hooks
+from .species import list_species, SPECIES
+from .storage import list_all_pets, load_all_pets, save_all_pets
 
 
 def main():
@@ -36,23 +39,84 @@ def main():
     cmd = args[0].lower()
 
     if cmd == "new":
-        if len(args) > 1:
+        # Check if name provided as argument
+        name = None
+        species = None
+
+        if len(args) > 1 and not args[1].startswith("--"):
             name = args[1]
-        else:
-            # Interactive name input
+
+        # Interactive mode if name not provided
+        if not name:
             print()
             print(f"    {Colors.BRIGHT_CYAN}🐾 Adopt a new pet!{Colors.RESET}")
+            print()
+
+            # Species selection
+            print(f"    {Colors.BRIGHT_YELLOW}Choose a species:{Colors.RESET}")
+            print()
+            species_list = list_species()
+            for i, sp in enumerate(species_list, 1):
+                desc = _get_species_description(sp.name)
+                print(f"    {Colors.GREEN}{i}.{Colors.RESET} {sp.emoji} {Colors.BOLD}{sp.display_name}{Colors.RESET}")
+                print(f"       {Colors.DIM}{desc}{Colors.RESET}")
+            print()
+
+            species_choice = input(f"    {Colors.BRIGHT_YELLOW}Select (1-{len(species_list)}){Colors.RESET} {Colors.DIM}[1]{Colors.RESET}: ").strip()
+            if species_choice.isdigit() and 1 <= int(species_choice) <= len(species_list):
+                species = species_list[int(species_choice) - 1].name
+            else:
+                species = "cat"
+
             print()
             suggested = random.choice(NAMES)
             name = input(f"    {Colors.BRIGHT_YELLOW}Enter pet name{Colors.RESET} {Colors.DIM}[{suggested}]{Colors.RESET}: ").strip()
             if not name:
                 name = suggested
+        else:
+            species = "cat"
 
-        pet = create_new_pet(name)
+        pet = create_new_pet(name, species=species)
         print("\n\n\n\n\n")  # Make room for animation
         animate_new_pet(pet.name)
-        print(f"    {Colors.DIM}Take good care of your new friend.{Colors.RESET}\n")
+        sp_config = pet.get_species_config()
+        print(f"    {Colors.DIM}Your new {sp_config.emoji} {sp_config.display_name} needs care!{Colors.RESET}\n")
         display_pet(pet, animate=False)
+
+    elif cmd == "list":
+        show_pet_list()
+
+    elif cmd == "switch":
+        if len(args) < 2:
+            print(f"\n    {Colors.YELLOW}Usage: pet switch <name or id>{Colors.RESET}")
+            print(f"    {Colors.DIM}Use 'pet list' to see all pets.{Colors.RESET}\n")
+            return
+
+        identifier = args[1]
+        success, pet_name = Pet.switch_to(identifier)
+
+        if success:
+            print(f"\n    {Colors.BRIGHT_GREEN}✓ Switched to {pet_name}{Colors.RESET}\n")
+            pet = Pet.load()
+            display_pet(pet)
+        else:
+            print(f"\n    {Colors.RED}Pet not found: {identifier}{Colors.RESET}")
+            print(f"    {Colors.DIM}Use 'pet list' to see all pets.{Colors.RESET}\n")
+
+    elif cmd == "rename":
+        if len(args) < 2:
+            print(f"\n    {Colors.YELLOW}Usage: pet rename <new-name>{Colors.RESET}\n")
+            return
+
+        pet = Pet.load()
+        if not pet:
+            print(f"\n    {Colors.YELLOW}You don't have a pet yet! Use 'pet new' first.{Colors.RESET}\n")
+            return
+
+        old_name = pet.name
+        pet.name = args[1]
+        pet.save()
+        print(f"\n    {Colors.BRIGHT_GREEN}✓ Renamed {old_name} to {pet.name}{Colors.RESET}\n")
 
     elif cmd == "feed":
         pet = Pet.load()
@@ -94,6 +158,77 @@ def main():
             return
         show_stats(pet)
 
+    elif cmd == "status":
+        # Machine-readable status for IDE integrations
+        pet = Pet.load()
+
+        json_output = "--json" in args
+
+        if not pet:
+            if json_output:
+                print(json.dumps({"error": "no_pet", "message": "No pet exists"}))
+            else:
+                print(f"\n    {Colors.YELLOW}You don't have a pet yet! Use 'pet new' first.{Colors.RESET}\n")
+            return
+
+        pet.decay_stats()
+        pet.save()
+
+        if json_output:
+            print(json.dumps(pet.to_status_dict()))
+        else:
+            display_pet(pet)
+
+    elif cmd == "game":
+        from .games import get_game, show_games_menu, GameResult
+
+        if len(args) < 2:
+            show_games_menu()
+            return
+
+        game_name = args[1].lower()
+        pet = Pet.load()
+
+        if not pet:
+            print(f"\n    {Colors.YELLOW}You don't have a pet yet! Use 'pet new' first.{Colors.RESET}\n")
+            return
+
+        if not pet.alive:
+            print(f"\n    {Colors.RED}Your pet is dead. Start a new one with: pet new{Colors.RESET}\n")
+            return
+
+        game = get_game(game_name)
+        if not game:
+            print(f"\n    {Colors.RED}Unknown game: {game_name}{Colors.RESET}")
+            show_games_menu()
+            return
+
+        can_play, msg = game.can_play(pet)
+        if not can_play:
+            print(f"\n    {Colors.YELLOW}{msg}{Colors.RESET}\n")
+            return
+
+        outcome = game.play()
+        game.apply_outcome(pet, outcome)
+
+        # Show result
+        print()
+        if outcome.result == GameResult.WIN:
+            print(f"    {Colors.BRIGHT_GREEN}🎉 {outcome.message}{Colors.RESET}")
+            print(f"    {Colors.GREEN}+{outcome.happiness_delta} happiness{Colors.RESET}")
+        elif outcome.result == GameResult.LOSE:
+            print(f"    {Colors.BRIGHT_RED}😢 {outcome.message}{Colors.RESET}")
+            if outcome.happiness_delta < 0:
+                print(f"    {Colors.RED}{outcome.happiness_delta} happiness{Colors.RESET}")
+        else:
+            print(f"    {Colors.BRIGHT_YELLOW}🤝 {outcome.message}{Colors.RESET}")
+            if outcome.happiness_delta > 0:
+                print(f"    {Colors.GREEN}+{outcome.happiness_delta} happiness{Colors.RESET}")
+
+        print(f"    {Colors.DIM}-{outcome.energy_cost} energy{Colors.RESET}")
+        print()
+        display_pet(pet)
+
     elif cmd == "graveyard":
         show_graveyard()
 
@@ -105,7 +240,10 @@ def main():
         pet = Pet.load()
         if pet and pet.alive:
             pet.on_commit()
-            print(f"    {Colors.BRIGHT_GREEN}🔨 *{pet.name} enjoyed your commit!* (+10 hunger, +5 happiness){Colors.RESET}")
+            species = pet.get_species_config()
+            hunger_gain = int(10 * species.commit_bonus)
+            happiness_gain = int(5 * species.commit_bonus)
+            print(f"    {Colors.BRIGHT_GREEN}🔨 *{pet.name} enjoyed your commit!* (+{hunger_gain} hunger, +{happiness_gain} happiness){Colors.RESET}")
 
     elif cmd == "test":
         # Wrapper to run tests and auto-detect pass/fail
@@ -127,11 +265,13 @@ def main():
 
         pet = Pet.load()
         if pet and pet.alive:
+            species = pet.get_species_config()
             if result.returncode == 0:
                 pet.on_test_pass()
+                happiness_gain = int(15 * species.test_bonus)
                 print()
                 animate_test_pass()
-                print(f"    {Colors.BRIGHT_GREEN}*{pet.name} celebrates!* (+15 happiness){Colors.RESET}\n")
+                print(f"    {Colors.BRIGHT_GREEN}*{pet.name} celebrates!* (+{happiness_gain} happiness){Colors.RESET}\n")
             else:
                 pet.on_test_fail()
                 print()
@@ -143,7 +283,9 @@ def main():
         pet = Pet.load()
         if pet and pet.alive:
             pet.on_test_pass()
-            print(f"    {Colors.BRIGHT_GREEN}✅ *{pet.name} celebrates!* (+15 happiness){Colors.RESET}")
+            species = pet.get_species_config()
+            happiness_gain = int(15 * species.test_bonus)
+            print(f"    {Colors.BRIGHT_GREEN}✅ *{pet.name} celebrates!* (+{happiness_gain} happiness){Colors.RESET}")
 
     elif cmd == "test-fail":
         # Manual: called after tests fail
@@ -158,6 +300,17 @@ def main():
     else:
         print(f"\n    {Colors.RED}Unknown command: {cmd}{Colors.RESET}")
         print(f"    {Colors.DIM}Use 'pet help' for available commands.{Colors.RESET}\n")
+
+
+def _get_species_description(species: str) -> str:
+    """Get a short description for a species."""
+    descriptions = {
+        "cat": "Balanced stats, loves naps (+30% rest bonus)",
+        "dog": "Energetic, needs attention (+50% play bonus)",
+        "dragon": "Hungry, rewards code (+50% commit/test bonus)",
+        "robot": "Efficient, loves tests (+50% rest/test bonus)",
+    }
+    return descriptions.get(species, "A mysterious creature")
 
 
 if __name__ == "__main__":

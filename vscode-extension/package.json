@@ -1,0 +1,75 @@
+{
+  "name": "terminal-pet",
+  "displayName": "Terminal Pet",
+  "description": "Shows your terminal pet status in VS Code's status bar",
+  "version": "1.0.0",
+  "publisher": "terminal-pet",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "terminal-pet.showPet",
+        "title": "Terminal Pet: Show Pet"
+      },
+      {
+        "command": "terminal-pet.feedPet",
+        "title": "Terminal Pet: Feed Pet"
+      },
+      {
+        "command": "terminal-pet.playWithPet",
+        "title": "Terminal Pet: Play with Pet"
+      },
+      {
+        "command": "terminal-pet.restPet",
+        "title": "Terminal Pet: Let Pet Rest"
+      },
+      {
+        "command": "terminal-pet.refresh",
+        "title": "Terminal Pet: Refresh Status"
+      }
+    ],
+    "configuration": {
+      "title": "Terminal Pet",
+      "properties": {
+        "terminal-pet.pollInterval": {
+          "type": "number",
+          "default": 60000,
+          "description": "How often to check pet status (in milliseconds)"
+        },
+        "terminal-pet.showInStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show pet status in status bar"
+        },
+        "terminal-pet.pythonPath": {
+          "type": "string",
+          "default": "python3",
+          "description": "Path to Python interpreter"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/vscode": "^1.74.0",
+    "@typescript-eslint/eslint-plugin": "^5.0.0",
+    "@typescript-eslint/parser": "^5.0.0",
+    "eslint": "^8.0.0",
+    "typescript": "^5.0.0"
+  }
+}

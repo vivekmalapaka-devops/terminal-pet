@@ -256,3 +256,13 @@ STAGE_EMOJIS = {
     "teen": "🐱",
     "adult": "🦁",
 }
+
+# Mood emojis for status display
+MOOD_EMOJIS = {
+    "happy": "😊",
+    "normal": "😐",
+    "sad": "😢",
+    "hungry": "😋",
+    "sleeping": "😴",
+    "dead": "💀",
+}
