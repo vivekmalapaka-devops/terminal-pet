@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "terminal-pet"
+version = "1.0.0"
+description = "A tamagotchi that lives in your terminal. Feed it with commits. Play with it by running tests."
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "Vivek Malapaka"}
+]
+keywords = ["tamagotchi", "terminal", "pet", "cli", "fun"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Games/Entertainment",
+]
+
+[project.scripts]
+pet = "terminalpet.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/vivekmalapaka-devops/terminal-pet"
+Repository = "https://github.com/vivekmalapaka-devops/terminal-pet"
