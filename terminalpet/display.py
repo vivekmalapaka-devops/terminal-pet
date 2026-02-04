@@ -199,6 +199,7 @@ def show_help():
       {Colors.GREEN}pet list{Colors.RESET}         Show all your pets
       {Colors.GREEN}pet switch <name>{Colors.RESET} Switch to another pet
       {Colors.GREEN}pet rename <name>{Colors.RESET} Rename current pet
+      {Colors.GREEN}pet delete <name>{Colors.RESET} Delete a pet
       {Colors.GREEN}pet stats{Colors.RESET}        Show detailed stats 📊
       {Colors.GREEN}pet graveyard{Colors.RESET}    Visit dead pets 🪦
 

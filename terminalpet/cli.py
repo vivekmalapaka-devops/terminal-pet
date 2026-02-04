@@ -19,7 +19,7 @@ from .animations import (
 )
 from .hooks import setup_hooks
 from .species import list_species, SPECIES
-from .storage import list_all_pets, load_all_pets, save_all_pets
+from .storage import list_all_pets, load_all_pets, save_all_pets, delete_pet, get_pet_by_name, get_pet_by_id
 
 
 def main():
@@ -117,6 +117,40 @@ def main():
         pet.name = args[1]
         pet.save()
         print(f"\n    {Colors.BRIGHT_GREEN}✓ Renamed {old_name} to {pet.name}{Colors.RESET}\n")
+
+    elif cmd == "delete":
+        if len(args) < 2:
+            print(f"\n    {Colors.YELLOW}Usage: pet delete <name or id>{Colors.RESET}")
+            print(f"    {Colors.DIM}Use 'pet list' to see all pets.{Colors.RESET}\n")
+            return
+
+        identifier = args[1]
+
+        # Find the pet by name or ID
+        pet_id, pet_data = get_pet_by_name(identifier)
+        if not pet_id:
+            pet_data = get_pet_by_id(identifier)
+            if pet_data:
+                pet_id = identifier
+
+        if not pet_id or not pet_data:
+            print(f"\n    {Colors.RED}Pet not found: {identifier}{Colors.RESET}")
+            print(f"    {Colors.DIM}Use 'pet list' to see all pets.{Colors.RESET}\n")
+            return
+
+        pet_name = pet_data.get("name", "Unknown")
+
+        # Check if --force flag is provided
+        if "--force" not in args:
+            print(f"\n    {Colors.BRIGHT_RED}⚠ Delete {pet_name}?{Colors.RESET}")
+            print(f"    {Colors.DIM}This cannot be undone.{Colors.RESET}\n")
+            confirm = input(f"    {Colors.YELLOW}Type 'yes' to confirm: {Colors.RESET}").strip().lower()
+            if confirm != "yes":
+                print(f"\n    {Colors.DIM}Cancelled.{Colors.RESET}\n")
+                return
+
+        delete_pet(pet_id)
+        print(f"\n    {Colors.BRIGHT_GREEN}✓ Deleted {pet_name}{Colors.RESET}\n")
 
     elif cmd == "feed":
         pet = Pet.load()
